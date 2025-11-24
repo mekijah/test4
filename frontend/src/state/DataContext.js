@@ -4,18 +4,41 @@ const DataContext = createContext();
 
 export function DataProvider({ children }) {
   const [items, setItems] = useState([]);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
 
   const fetchItems = useCallback(async () => {
-    const res = await fetch('http://localhost:3001/api/items?limit=500'); // Intentional bug: backend ignores limit
-    const json = await res.json();
-    setItems(json);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/items?limit=500');
+      
+      if (!res.ok) {
+        throw new Error(`Failed to fetch items: ${res.statusText}`);
+      }
+      
+      const json = await res.json();
+      // Extract the data array from the paginated response
+      setItems(json.data || []);
+    } catch (err) {
+      setError(err.message);
+      console.error('Fetch error:', err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   return (
-    <DataContext.Provider value={{ items, fetchItems }}>
+    <DataContext.Provider value={{ items, fetchItems, error, loading }}>
       {children}
     </DataContext.Provider>
   );
 }
 
-export const useData = () => useContext(DataContext);
+export const useData = () => {
+  const context = useContext(DataContext);
+  if (!context) {
+    throw new Error('useData must be used within DataProvider');
+  }
+  return context;
+};
